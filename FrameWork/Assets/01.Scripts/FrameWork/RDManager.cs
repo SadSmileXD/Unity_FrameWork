@@ -19,6 +19,9 @@ public class RDManager : MonoBehaviour
     private FirebaseApp app;
     [SerializeReference] PlayerData2 test;
     private Dictionary<string, BaseRD> RealtimeDatabaseDictionary = new Dictionary<string, BaseRD>();
+    private Dictionary<RTDBType, BaseRTDB> RealtimeDatabaseLogic= new Dictionary<RTDBType, BaseRTDB>();
+    //확인용
+    [SerializeReference] private List<BaseRTDB> m_baseRTDB = new();
     private Dictionary<Type, FieldInfo[]> Reflection = new Dictionary<Type, FieldInfo[]>();
     public FirebaseDatabase database;
     [SerializeReference] private List<BaseRD> m_base = new();
@@ -55,7 +58,7 @@ public class RDManager : MonoBehaviour
             database = FirebaseDatabase.DefaultInstance;
 
             await Initialize_Dic();
-
+            await Initialize_Logic_Dic();
             var pData = new PlayerData2();
     
             pData.names = "SadSmile";
@@ -126,8 +129,30 @@ typeof(BaseRD).IsAssignableFrom(t):
         }
         return Task.CompletedTask;
     }
-    
-    public async Task<T> GetClassData<T>() where T : class
+    private Task Initialize_Logic_Dic()
+    {
+        var stateTypes = Assembly.GetExecutingAssembly().GetTypes()
+            .Where(t => typeof(BaseRTDB).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
+
+        foreach (var type in stateTypes)
+        {
+            var fields = type.GetFields();
+            // 1. 객체 생성
+            var instance = (BaseRTDB)System.Activator.CreateInstance(type);
+
+            // 2. 초기화 (각 클래스에서 정의한 로직 실행)
+            instance.init(RealtimeDatabaseDictionary, commandQueue);
+
+            // 3. 딕셔너리에 추가 (Key를 클래스 이름으로 설정)
+            RealtimeDatabaseLogic.Add(instance.m_RTDBType, instance);
+            //리플랙션 저장용
+            Reflection.Add(type, fields);
+            m_baseRTDB.Add(instance);
+        }
+        return Task.CompletedTask;
+    }
+
+    public   async Task<T> GetClassData<T>() where T : class
     {
         string classType = typeof(T).FullName;
         if (!RealtimeDatabaseDictionary.TryGetValue(classType, out var instance))
@@ -208,6 +233,24 @@ typeof(BaseRD).IsAssignableFrom(t):
         });
         _ = ProcessQueueAsync();
 
+    }
+    //테스트
+    public async Task TestDeleteClassData<T>() where T : BaseRD
+    {
+        try
+        {
+            await RealtimeDatabaseLogic[RTDBType.Delete].ExecuteRealtimeDatabaseLogic<T>();
+            _ = ProcessQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"DeleteClassData 실행 중 오류 발생: {ex.Message}");
+        }
+    }
+    [ContextMenu("Test Delete")]
+    private async void TestDelete()
+    {
+        await TestDeleteClassData<PlayerData2>();
     }
     public async Task UpdateClassData<T>(T partialData) where T : BaseRD
     {
