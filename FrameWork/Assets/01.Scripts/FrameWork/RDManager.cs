@@ -108,7 +108,6 @@ public class RDManager : MonoBehaviour
         }
         return Task.CompletedTask;
     }
-
     private static async Task ProcessQueueAsync()
     {
         // 이미 처리 중이면 중복 실행 방지
@@ -132,40 +131,7 @@ public class RDManager : MonoBehaviour
 
         _isProcessing = false;
     }
-
-    public static void ValueChangedEvent<T>(Action callback) where T : BaseRD
-    {
-        string classType = typeof(T).FullName;
-        if (!RealtimeDatabaseDictionary.TryGetValue(classType, out var instance))
-        {
-            Debug.LogError($"{classType}에 해당하는 데이터 인스턴스를 찾을 수 없습니다.");
-            return;
-        }
-        var m_root = instance.document;
-
-        EventHandler<ValueChangedEventArgs> wrapper = (sender, args) =>
-        {
-            // 여기에서 필요하다면 args를 파싱해서 데이터를 처리할 수도 있습니다.
-            callback.Invoke();
-        };
-
-        m_root.ValueChanged += wrapper;
-    }
-    //테스트Delete
-    public async Task DeleteClassData<T>() where T : BaseRD
-    {
-        try
-        {
-            await RealtimeDatabaseLogic[RTDBType.Delete].RealtimeDatabase_Delete<T>();
-            _ = ProcessQueueAsync();
-        }
-        catch (Exception ex)
-        {
-            Debug.LogError($"DeleteClassData 실행 중 오류 발생: {ex.Message}");
-        }
-    }
-
-    public async Task<T> GetClassData<T>() where T : BaseRD
+    public static async Task<T> GetClassData<T>() where T : BaseRD
     {
         try
         {
@@ -178,7 +144,7 @@ public class RDManager : MonoBehaviour
         }
         return null;
     }
-    public async Task<bool> SetClassData<T>(T Data) where T : BaseRD
+    public static async Task<bool> SetClassData<T>(T Data) where T : BaseRD
     {
         try
         {
@@ -193,7 +159,7 @@ public class RDManager : MonoBehaviour
             return false;
         }
     }
-    public async Task<bool> UpdateClassData<T>(T partialData) where T : BaseRD
+    public static async Task<bool> UpdateClassData<T>(T partialData) where T : BaseRD
     {
         try
         {
@@ -207,7 +173,29 @@ public class RDManager : MonoBehaviour
         }
         return true;
     }
-
+    public static async Task DeleteClassData<T>() where T : BaseRD
+    {
+        try
+        {
+            await RealtimeDatabaseLogic[RTDBType.Delete].RealtimeDatabase_Delete<T>();
+            _ = ProcessQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"DeleteClassData 실행 중 오류 발생: {ex.Message}");
+        }
+    }
+    public static async Task ValueChangedEvent<T>(Action callback) where T : BaseRD
+    {
+        try
+        {
+            await RealtimeDatabaseLogic[RTDBType.Listen].RealtimeDatabase_ValueChanageAddListen<T>(callback);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"DeleteClassData 실행 중 오류 발생: {ex.Message}");
+        }
+    }
     [ContextMenu("Test Update")]
     private async void TestUpdate()
     {
@@ -237,6 +225,14 @@ public class RDManager : MonoBehaviour
     private async void TestDelete()
     {
         await DeleteClassData<PlayerData2>();
+    }
+    [ContextMenu("Test add")]
+    private async void addlen()
+    {
+        await ValueChangedEvent<PlayerData2>(() =>
+        {
+            Debug.Log("데이터 변경 감지!");
+        });
     }
 }
 /*

@@ -7,7 +7,7 @@ using UnityEngine;
 public class PlayerData:BaseRD
 {
     public string names;
-    public int? age;
+    public int age;
     public List<string> testString;
     public override void init()
     {
