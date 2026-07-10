@@ -35,9 +35,9 @@ public abstract class BaseRD
     public virtual void SetDocument()
     {
         // RDManager가 아직 초기화되지 않았다면 null 방지
-        if (RDManager.Instance.database == null) return;
+        if (RDManager.database == null) return;
 
-        m_root = RDManager.Instance.database.RootReference;
+        m_root = RDManager.database.RootReference;
         foreach (var path in m_PathsList)
         {
             m_root = m_root.Child(path);

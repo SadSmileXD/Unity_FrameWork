@@ -29,6 +29,12 @@ public abstract class BaseRTDB
         commandQueue = m_queue;
         database = FirebaseDatabase.DefaultInstance;
     }
-    public virtual Task ExecuteRealtimeDatabaseLogic<T>() { return Task.CompletedTask; }
-    public virtual Task ExecuteRealtimeDatabaseLogic<T>(T data) { return Task.CompletedTask; }
+    public virtual Task RealtimeDatabase_Delete<T>() { print(); return Task.CompletedTask; }
+    public virtual Task<T> RealtimeDatabase_Get<T>() { print(); return Task.FromResult(default(T)); }
+    public virtual Task<bool> RealtimeDatabase_Set<T>(T data) { print(); return Task.FromResult(false); }
+    public virtual Task<bool> RealtimeDatabase_Update<T>(T data) { print(); return Task.FromResult(false); }
+    protected void print()
+    {
+        Debug.Log("잘못 호출됐습니다. 확인 바람");
+    }
 }
