@@ -15,9 +15,13 @@ public enum RTDBType
     Delete,
     Listen,
 }
-
+public interface IRTDB_Get { Task<T> RealtimeDatabase_Get<T>(); }
+public interface IRTDB_Set { Task<bool> RealtimeDatabase_Set<T>(T data); }
+public interface IRTDB_Update { Task<bool> RealtimeDatabase_Update<T>(T data); }
+public interface IRTDB_Delete { Task<bool> RealtimeDatabase_Delete<T>(); }
+public interface IRTDB_Listen { Task<bool> RealtimeDatabase_ValueChanageAddListen<T>(Action fun); }
 [System.Serializable]
-public  class BaseRTDB 
+public abstract class BaseRTDB 
 {
     public RTDBType m_RTDBType;
     protected Dictionary<string, BaseRD> m_RealtimeDatabaseDictionary;
@@ -29,33 +33,6 @@ public  class BaseRTDB
         commandQueue = m_queue;
         database = FirebaseDatabase.DefaultInstance;
     }
-    public virtual Task RealtimeDatabase_Delete<T>() 
-    { 
-        print(); 
-        return Task.CompletedTask; 
-    }
-    public virtual Task<T> RealtimeDatabase_Get<T>() 
-    {
-        print(); 
-        return Task.FromResult(default(T));
-    }
-    public virtual Task<bool> RealtimeDatabase_Set<T>(T data)
-    { 
-        print(); 
-        return Task.FromResult(false); 
-    }
-    public virtual Task<bool> RealtimeDatabase_Update<T>(T data) 
-    {
-        print(); 
-        return Task.FromResult(false); 
-    }
-    public virtual Task<bool> RealtimeDatabase_ValueChanageAddListen<T>(Action fun) 
-    { 
-        print(); 
-        return Task.FromResult(false); 
-    }
-    protected void print()
-    {
-        Debug.Log("잘못 호출됐습니다. 확인 바람");
-    }
+
+   
 }

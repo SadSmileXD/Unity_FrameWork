@@ -5,14 +5,14 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 [Serializable]
-public class RTDB_Get : BaseRTDB
+public class RTDB_Get : BaseRTDB, IRTDB_Get
 {
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
     {
         base.init(m_dic, m_queue);
         this.m_RTDBType = RTDBType.Get;
     }
-    public override async Task<T> RealtimeDatabase_Get<T>()
+    public  async Task<T> RealtimeDatabase_Get<T>()
     {
         string classType = typeof(T).FullName;
         if (!m_RealtimeDatabaseDictionary.TryGetValue(classType, out var instance))

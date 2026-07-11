@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using UnityEngine;
 [Serializable]
-public class RTDB_Update : BaseRTDB
+public class RTDB_Update : BaseRTDB, IRTDB_Update
 {
     private static Dictionary<Type, FieldInfo[]> m_Reflection =new Dictionary<Type, FieldInfo[]>();  
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
@@ -14,7 +14,7 @@ public class RTDB_Update : BaseRTDB
         m_Reflection = RDManager.Reflection;
         this.m_RTDBType = RTDBType.Update;
     }
-    public override Task<bool> RealtimeDatabase_Update<T>(T partialData)
+    public  Task<bool> RealtimeDatabase_Update<T>(T partialData)
     {
         string classType = typeof(T).FullName;
         if (!m_RealtimeDatabaseDictionary.TryGetValue(classType, out var instance))

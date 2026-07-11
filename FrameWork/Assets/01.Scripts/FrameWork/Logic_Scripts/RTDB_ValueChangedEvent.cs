@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 [Serializable]
-public class RTDB_ValueChangedEvent : BaseRTDB
+public class RTDB_ValueChangedEvent : BaseRTDB, IRTDB_Listen
 {
 
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
@@ -14,7 +14,7 @@ public class RTDB_ValueChangedEvent : BaseRTDB
         base.init(m_dic, m_queue);
         this.m_RTDBType = RTDBType.Listen;
     }
-    public override Task<bool> RealtimeDatabase_ValueChanageAddListen<T>(Action callback)
+    public Task<bool> RealtimeDatabase_ValueChanageAddListen<T>(Action callback)
     {
         string classType = typeof(T).FullName;
         if (!m_RealtimeDatabaseDictionary.TryGetValue(classType, out var instance))
