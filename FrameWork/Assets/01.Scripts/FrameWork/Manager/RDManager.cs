@@ -15,24 +15,24 @@ using UnityEngine;
 public class RDManager : MonoBehaviour
 {
     public static RDManager Instance { get; private set; }
-    private FirebaseApp app;
+    protected FirebaseApp app;
     [SerializeReference] PlayerData2 test;
-    private static Dictionary<string, BaseRD> RealtimeDatabaseDictionary = new Dictionary<string, BaseRD>();
-    private static Dictionary<RTDBType, BaseRTDB> RealtimeDatabaseLogic = new Dictionary<RTDBType, BaseRTDB>();
+    protected static Dictionary<string, BaseRD> RealtimeDatabaseDictionary = new Dictionary<string, BaseRD>();
+    protected static Dictionary<string, BaseRTDB> RealtimeDatabaseLogic = new Dictionary<string, BaseRTDB>();
 
     /// </summary>
     //확인용
-    [SerializeReference] private List<BaseRTDB> m_baseRTDB = new();
+    [SerializeReference] protected List<BaseRTDB> m_baseRTDB = new();
     public static Dictionary<Type, FieldInfo[]> Reflection = new Dictionary<Type, FieldInfo[]>();
     public static FirebaseDatabase database;
-    [SerializeReference] private List<BaseRD> m_base = new();
-    private static Queue<Func<Task>> commandQueue = new Queue<Func<Task>>();
+    [SerializeReference] protected List<BaseRD> m_base = new();
+    protected static Queue<Func<Task>> commandQueue = new Queue<Func<Task>>();
 
     // 2. 4바이트 (참조가 아닌 값 타입)
     // 현재 코드에는 4바이트 필드가 없지만, 만약 있다면 여기 배치
 
     // 3. 1바이트 (bool 등)
-    private static bool _isProcessing = false;
+    protected static bool _isProcessing = false;
 
     void Awake()
     {
@@ -48,7 +48,7 @@ public class RDManager : MonoBehaviour
         }
         init();
     }
-    private async void init()
+    protected async void init()
     {
         // ContinueWith 대신 직접 await 사용
         var dependencyStatus = await FirebaseApp.CheckAndFixDependenciesAsync();
@@ -66,7 +66,7 @@ public class RDManager : MonoBehaviour
             Debug.LogError($"Firebase 초기화 실패: {dependencyStatus}");
         }
     }
-    private Task Initialize_Dic()
+    protected Task Initialize_Dic()
     {
         var stateTypes = Assembly.GetExecutingAssembly().GetTypes()
             .Where(t => typeof(BaseRD).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
@@ -88,7 +88,7 @@ public class RDManager : MonoBehaviour
         }
         return Task.CompletedTask;
     }
-    private Task Initialize_Logic_Dic()
+    protected Task Initialize_Logic_Dic()
     {
         var stateTypes = Assembly.GetExecutingAssembly().GetTypes()
             .Where(t => typeof(BaseRTDB).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
@@ -103,17 +103,17 @@ public class RDManager : MonoBehaviour
             instance.init(RealtimeDatabaseDictionary, commandQueue);
 
             // 3. 딕셔너리에 추가 (Key를 클래스 이름으로 설정)
-            RealtimeDatabaseLogic.Add(instance.m_RTDBType, instance);
+            RealtimeDatabaseLogic.Add(instance.KeyName, instance);
             //리플랙션 저장용
             Reflection.Add(type, fields);
             m_baseRTDB.Add(instance);
         }
         return Task.CompletedTask;
     }
-    private static async Task ProcessQueueAsync()
+    protected static async Task<bool> ProcessQueueAsync()
     {
-        // 이미 처리 중이면 중복 실행 방지
-        if (_isProcessing) return;
+        // 이미 처리 중이면 중복 실행 방지 
+        if (_isProcessing) return false;
         _isProcessing = true;
 
         // 큐에 데이터가 1개 이상 있으면 전부 꺼내서 처리
@@ -132,11 +132,12 @@ public class RDManager : MonoBehaviour
         }
 
         _isProcessing = false;
+        return true;
     }
     public static async Task<T> GetClassData<T>() where T : BaseRD
     {
         // 1. 딕셔너리에서 로직 객체를 가져옴
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Get, out var logic) && logic is IRTDB_Get getter)
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Get.ToString(), out var logic) && logic is IRTDB_Get getter)
         {
                 try
                 {
@@ -152,13 +153,14 @@ public class RDManager : MonoBehaviour
     }
     public static async Task<bool> SetClassData<T>(T Data) where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Set, out var logic) && logic is IRTDB_Set setter)
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Set.ToString(), out var logic) && logic is IRTDB_Set setter)
         {
             try
             {
                 var flag = await setter.RealtimeDatabase_Set<T>(Data);
                 if (!flag) { Debug.LogError($"{typeof(T).FullName} 데이터 설정 실패"); return false; }
-                _ = ProcessQueueAsync();
+                var Successflag= await ProcessQueueAsync();
+                if (!Successflag) throw new Exception("큐 처리 실패");
                 return true;
             }
             catch (Exception ex) { Debug.LogError($"SetClassData 오류: {ex.Message}"); }
@@ -167,7 +169,7 @@ public class RDManager : MonoBehaviour
     }
     public static async Task<bool> UpdateClassData<T>(T partialData) where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Update, out var logic) && logic is IRTDB_Update updater)
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Update.ToString(), out var logic) && logic is IRTDB_Update updater)
         {
             try
             {
@@ -181,19 +183,20 @@ public class RDManager : MonoBehaviour
     }
     public static async Task DeleteClassData<T>() where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Delete, out var logic) && logic is IRTDB_Delete deleter)
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Delete.ToString(), out var logic) && logic is IRTDB_Delete deleter)
         {
             try
             {
                 await deleter.RealtimeDatabase_Delete<T>();
-                _ = ProcessQueueAsync();
+                var Successflag = await ProcessQueueAsync();
+                if (!Successflag) throw new Exception("큐 처리 실패");
             }
             catch (Exception ex) { Debug.LogError($"DeleteClassData 오류: {ex.Message}"); }
         }
     }
     public static async Task ValueChangedEvent<T>(Action callback) where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Listen, out var logic) && logic is IRTDB_Listen listener)
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Listen.ToString(), out var logic) && logic is IRTDB_Listen listener)
         {
             try
             {

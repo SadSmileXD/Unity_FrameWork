@@ -8,7 +8,6 @@ using UnityEngine;
 [System.Serializable]
 public enum RTDBType
 {
-    None,
     Get,
     Set,
     Update,
@@ -23,7 +22,7 @@ public interface IRTDB_Listen { Task<bool> RealtimeDatabase_ValueChanageAddListe
 [System.Serializable]
 public abstract class BaseRTDB 
 {
-    public RTDBType m_RTDBType;
+    public string KeyName;
     protected Dictionary<string, BaseRD> m_RealtimeDatabaseDictionary;
     protected Queue<Func<Task>> commandQueue = new Queue<Func<Task>>();
     protected FirebaseDatabase database;

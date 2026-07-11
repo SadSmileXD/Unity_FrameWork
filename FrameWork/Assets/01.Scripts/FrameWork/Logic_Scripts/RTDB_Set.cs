@@ -10,7 +10,7 @@ public class RTDB_Set : BaseRTDB, IRTDB_Set
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
     {
         base.init(m_dic, m_queue);
-        this.m_RTDBType = RTDBType.Set;
+       this.KeyName= RTDBType.Set.ToString();
     }
     public  Task<bool> RealtimeDatabase_Set<T>(T data)
     {

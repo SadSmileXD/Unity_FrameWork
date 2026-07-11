@@ -10,7 +10,7 @@ public class RTDB_Get : BaseRTDB, IRTDB_Get
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
     {
         base.init(m_dic, m_queue);
-        this.m_RTDBType = RTDBType.Get;
+        this.KeyName = RTDBType.Get.ToString();
     }
     public  async Task<T> RealtimeDatabase_Get<T>()
     {
