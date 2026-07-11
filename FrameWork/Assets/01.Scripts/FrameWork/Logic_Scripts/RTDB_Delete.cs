@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 [Serializable]
-public class RTDB_Delete: BaseRTDB
+public class RTDB_Delete: BaseRTDB, IRTDB_Delete
 {
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
     {
@@ -11,13 +11,13 @@ public class RTDB_Delete: BaseRTDB
         this.m_RTDBType = RTDBType.Delete;
     }
 
-    public override Task RealtimeDatabase_Delete<T>()
+    public Task<bool> RealtimeDatabase_Delete<T>()
     {
         string classType = typeof(T).FullName;
         if (!m_RealtimeDatabaseDictionary.TryGetValue(classType, out var instance))
         {
             Debug.LogError($"{classType}에 해당하는 데이터 인스턴스를 찾을 수 없습니다.");
-            return Task.CompletedTask;
+            return Task.FromResult(false);
         }
         var m_root = database.RootReference;
         foreach (string path in instance.Paths)
@@ -28,6 +28,8 @@ public class RTDB_Delete: BaseRTDB
         {
             await m_root.SetValueAsync(null);
         });
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
+
+  
 }

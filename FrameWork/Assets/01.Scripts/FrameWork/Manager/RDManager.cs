@@ -18,8 +18,8 @@ public class RDManager : MonoBehaviour
     private FirebaseApp app;
     [SerializeReference] PlayerData2 test;
     private static Dictionary<string, BaseRD> RealtimeDatabaseDictionary = new Dictionary<string, BaseRD>();
-    private static Dictionary<RTDBType, BaseRTDB> RealtimeDatabaseLogic= new Dictionary<RTDBType, BaseRTDB>();
- 
+    private static Dictionary<RTDBType, BaseRTDB> RealtimeDatabaseLogic = new Dictionary<RTDBType, BaseRTDB>();
+
     /// </summary>
     //확인용
     [SerializeReference] private List<BaseRTDB> m_baseRTDB = new();
@@ -57,29 +57,29 @@ public class RDManager : MonoBehaviour
         {
             app = FirebaseApp.DefaultInstance;
             database = FirebaseDatabase.DefaultInstance;
-          
+
             await Initialize_Dic();
-            await Initialize_Logic_Dic(); 
+            await Initialize_Logic_Dic();
         }
         else
         {
             Debug.LogError($"Firebase 초기화 실패: {dependencyStatus}");
         }
-    } 
-    private  Task Initialize_Dic()
+    }
+    private Task Initialize_Dic()
     {
         var stateTypes = Assembly.GetExecutingAssembly().GetTypes()
             .Where(t => typeof(BaseRD).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
 
         foreach (var type in stateTypes)
         {
-            var fields=type.GetFields();
+            var fields = type.GetFields();
             // 1. 객체 생성
             BaseRD instance = (BaseRD)System.Activator.CreateInstance(type);
 
             // 2. 초기화 (각 클래스에서 정의한 로직 실행)
             instance.init();
-           
+
             // 3. 딕셔너리에 추가 (Key를 클래스 이름으로 설정)
             RealtimeDatabaseDictionary.Add(instance.classType, instance);
             //리플랙션 저장용
@@ -135,106 +135,72 @@ public class RDManager : MonoBehaviour
     }
     public static async Task<T> GetClassData<T>() where T : BaseRD
     {
-        try
+        // 1. 딕셔너리에서 로직 객체를 가져옴
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Get, out var logic) && logic is IRTDB_Get getter)
         {
-             var value=await RealtimeDatabaseLogic[RTDBType.Get].RealtimeDatabase_Get<T>();
-             return value;
-        }
-        catch (Exception ex)
-        {
-            Debug.LogError($"GetClassData 실행 중 오류 발생: {ex.Message}");
+                try
+                {
+                    // 3. 인터페이스를 통해 안전하게 호출
+                    return await getter.RealtimeDatabase_Get<T>();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"데이터 조회 중 오류 발생: {ex.Message}");
+                }
         }
         return null;
     }
     public static async Task<bool> SetClassData<T>(T Data) where T : BaseRD
     {
-        try
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Set, out var logic) && logic is IRTDB_Set setter)
         {
-            var flag=await RealtimeDatabaseLogic[RTDBType.Set].RealtimeDatabase_Set<T>(Data);
-            if (flag==false) { Debug.LogError($"{typeof(T).FullName} 데이터 설정 실패");return false; }
-            _ = ProcessQueueAsync();
-            return true;
+            try
+            {
+                var flag = await setter.RealtimeDatabase_Set<T>(Data);
+                if (!flag) { Debug.LogError($"{typeof(T).FullName} 데이터 설정 실패"); return false; }
+                _ = ProcessQueueAsync();
+                return true;
+            }
+            catch (Exception ex) { Debug.LogError($"SetClassData 오류: {ex.Message}"); }
         }
-        catch (Exception ex)
-        {
-            Debug.LogError($"SetClassData 실행 중 오류 발생: {ex.Message}");
-            return false;
-        }
+        return false;
     }
     public static async Task<bool> UpdateClassData<T>(T partialData) where T : BaseRD
     {
-        try
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Update, out var logic) && logic is IRTDB_Update updater)
         {
-            await RealtimeDatabaseLogic[RTDBType.Update].RealtimeDatabase_Update<T>(partialData);
-            _ = ProcessQueueAsync();
+            try
+            {
+                await updater.RealtimeDatabase_Update<T>(partialData);
+                _ = ProcessQueueAsync();
+                return true;
+            }
+            catch (Exception ex) { Debug.LogError($"UpdateClassData 오류: {ex.Message}"); }
         }
-        catch (Exception ex)
-        {
-            Debug.LogError($"UpdateClassData 실행 중 오류 발생: {ex.Message}");
-            return false;
-        }
-        return true;
+        return false;
     }
     public static async Task DeleteClassData<T>() where T : BaseRD
     {
-        try
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Delete, out var logic) && logic is IRTDB_Delete deleter)
         {
-            await RealtimeDatabaseLogic[RTDBType.Delete].RealtimeDatabase_Delete<T>();
-            _ = ProcessQueueAsync();
-        }
-        catch (Exception ex)
-        {
-            Debug.LogError($"DeleteClassData 실행 중 오류 발생: {ex.Message}");
+            try
+            {
+                await deleter.RealtimeDatabase_Delete<T>();
+                _ = ProcessQueueAsync();
+            }
+            catch (Exception ex) { Debug.LogError($"DeleteClassData 오류: {ex.Message}"); }
         }
     }
     public static async Task ValueChangedEvent<T>(Action callback) where T : BaseRD
     {
-        try
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Listen, out var logic) && logic is IRTDB_Listen listener)
         {
-            await RealtimeDatabaseLogic[RTDBType.Listen].RealtimeDatabase_ValueChanageAddListen<T>(callback);
+            try
+            {
+                await listener.RealtimeDatabase_ValueChanageAddListen<T>(callback);
+            }
+            catch (Exception ex) { Debug.LogError($"ValueChangedEvent 오류: {ex.Message}"); }
         }
-        catch (Exception ex)
-        {
-            Debug.LogError($"DeleteClassData 실행 중 오류 발생: {ex.Message}");
-        }
-    }
-    [ContextMenu("Test Update")]
-    private async void TestUpdate()
-    {
-        var data = new PlayerData2();
-        data.age = 27;
-        data.names = "업데이트 테스트";
-        await UpdateClassData<PlayerData2>(data);
-    }
-    [ContextMenu("Test Set")]
-    private async void TestSet()
-    {
-        var data = new PlayerData2();
-        data.age = 26;
-        data.names = "테스트";
-        data.mdata = new PlayerData();
-        data.mdata.age = 30;
-        data.mdata.names = "서브테스트";
-        await SetClassData<PlayerData2>(data);
-    }
-    //테스트Get
-    [ContextMenu("Test Get")]
-    private async void TestGet()
-    {
-        test = await RealtimeDatabaseLogic[RTDBType.Get].RealtimeDatabase_Get<PlayerData2>();
-    }
-    [ContextMenu("Test Delete")]
-    private async void TestDelete()
-    {
-        await DeleteClassData<PlayerData2>();
-    }
-    [ContextMenu("Test add")]
-    private async void addlen()
-    {
-        await ValueChangedEvent<PlayerData2>(() =>
-        {
-            Debug.Log("데이터 변경 감지!");
-        });
     }
 }
 /*
