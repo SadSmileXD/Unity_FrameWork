@@ -12,7 +12,7 @@ public class RTDB_Update : BaseRTDB, IRTDB_Update
     {
         base.init(m_dic, m_queue);
         m_Reflection = RDManager.Reflection;
-        this.m_RTDBType = RTDBType.Update;
+        this.KeyName = RTDBType.Update.ToString();
     }
     public  Task<bool> RealtimeDatabase_Update<T>(T partialData)
     {
@@ -70,13 +70,8 @@ public class RTDB_Update : BaseRTDB, IRTDB_Update
         if (updateDict.Count == 0)
             return Task.FromResult(false);
 
-        var m_root = database.RootReference;
-        foreach (string path in instance.Paths)
-        {
-            if (!string.IsNullOrEmpty(path))
-                m_root = m_root.Child(path);
-        }
-
+        var m_root = instance.document;
+        
         commandQueue.Enqueue(async () =>
         {
             await m_root.UpdateChildrenAsync(updateDict);

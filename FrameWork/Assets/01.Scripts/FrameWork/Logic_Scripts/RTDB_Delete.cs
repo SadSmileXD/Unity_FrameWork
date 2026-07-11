@@ -8,7 +8,7 @@ public class RTDB_Delete: BaseRTDB, IRTDB_Delete
     public override void init(Dictionary<string, BaseRD> m_dic, Queue<Func<Task>> m_queue)
     {
         base.init(m_dic, m_queue);
-        this.m_RTDBType = RTDBType.Delete;
+        this.KeyName = RTDBType.Delete.ToString();
     }
 
     public Task<bool> RealtimeDatabase_Delete<T>()
