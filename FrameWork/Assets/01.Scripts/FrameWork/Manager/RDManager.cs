@@ -110,10 +110,10 @@ public class RDManager : MonoBehaviour
         }
         return Task.CompletedTask;
     }
-    protected static async Task ProcessQueueAsync()
+    protected static async Task<bool> ProcessQueueAsync()
     {
-        // 이미 처리 중이면 중복 실행 방지
-        if (_isProcessing) return;
+        // 이미 처리 중이면 중복 실행 방지 
+        if (_isProcessing) return false;
         _isProcessing = true;
 
         // 큐에 데이터가 1개 이상 있으면 전부 꺼내서 처리
@@ -132,6 +132,7 @@ public class RDManager : MonoBehaviour
         }
 
         _isProcessing = false;
+        return true;
     }
     public static async Task<T> GetClassData<T>() where T : BaseRD
     {
@@ -158,7 +159,8 @@ public class RDManager : MonoBehaviour
             {
                 var flag = await setter.RealtimeDatabase_Set<T>(Data);
                 if (!flag) { Debug.LogError($"{typeof(T).FullName} 데이터 설정 실패"); return false; }
-                _ = ProcessQueueAsync();
+                var Successflag= await ProcessQueueAsync();
+                if (!Successflag) throw new Exception("큐 처리 실패");
                 return true;
             }
             catch (Exception ex) { Debug.LogError($"SetClassData 오류: {ex.Message}"); }
@@ -186,7 +188,8 @@ public class RDManager : MonoBehaviour
             try
             {
                 await deleter.RealtimeDatabase_Delete<T>();
-                _ = ProcessQueueAsync();
+                var Successflag = await ProcessQueueAsync();
+                if (!Successflag) throw new Exception("큐 처리 실패");
             }
             catch (Exception ex) { Debug.LogError($"DeleteClassData 오류: {ex.Message}"); }
         }
