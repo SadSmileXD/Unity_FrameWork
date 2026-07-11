@@ -19,6 +19,8 @@ public class RDManager : MonoBehaviour
     [SerializeReference] PlayerData2 test;
     private static Dictionary<string, BaseRD> RealtimeDatabaseDictionary = new Dictionary<string, BaseRD>();
     private static Dictionary<RTDBType, BaseRTDB> RealtimeDatabaseLogic= new Dictionary<RTDBType, BaseRTDB>();
+ 
+    /// </summary>
     //확인용
     [SerializeReference] private List<BaseRTDB> m_baseRTDB = new();
     public static Dictionary<Type, FieldInfo[]> Reflection = new Dictionary<Type, FieldInfo[]>();
@@ -55,7 +57,7 @@ public class RDManager : MonoBehaviour
         {
             app = FirebaseApp.DefaultInstance;
             database = FirebaseDatabase.DefaultInstance;
-
+          
             await Initialize_Dic();
             await Initialize_Logic_Dic(); 
         }
