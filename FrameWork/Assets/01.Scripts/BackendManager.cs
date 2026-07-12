@@ -40,8 +40,9 @@ public class BackendManager : MonoBehaviour
                 // where app is a Firebase.FirebaseApp property of your application class.
                 app = FirebaseApp.DefaultInstance;
                 auth = FirebaseAuth.DefaultInstance;
-                database = FirebaseDatabase.DefaultInstance;
-                set();
+                var database = FirebaseDatabase.DefaultInstance;
+                _ = RDManager.Instance.init(database);
+
                 // Set a flag here to indicate whether Firebase is ready to use by your app.
                 Debug.Log("Firebase dependencies check success");
             }

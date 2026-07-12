@@ -2,7 +2,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-
+namespace SadSmileXD
+{ 
 [System.Serializable]
 public class PlayerData2 : BaseRD
 {
@@ -21,4 +22,5 @@ public class PlayerData2 : BaseRD
         m_PathsList.Add("field3");
 
     }
+}
 }

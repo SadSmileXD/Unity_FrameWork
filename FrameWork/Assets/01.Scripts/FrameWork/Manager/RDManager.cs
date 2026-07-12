@@ -8,30 +8,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-
 using UnityEngine;
 
 
 public class RDManager : MonoBehaviour
 {
     public static RDManager Instance { get; private set; }
-    protected FirebaseApp app;
-    [SerializeReference] PlayerData2 test;
+
     protected static Dictionary<string, BaseRD> RealtimeDatabaseDictionary = new Dictionary<string, BaseRD>();
     protected static Dictionary<string, BaseRTDB> RealtimeDatabaseLogic = new Dictionary<string, BaseRTDB>();
-
-    /// </summary>
-    //확인용
-    [SerializeReference] protected List<BaseRTDB> m_baseRTDB = new();
     public static Dictionary<Type, FieldInfo[]> Reflection = new Dictionary<Type, FieldInfo[]>();
     public static FirebaseDatabase database;
-    [SerializeReference] protected List<BaseRD> m_base = new();
     protected static Queue<Func<Task>> commandQueue = new Queue<Func<Task>>();
 
-    // 2. 4바이트 (참조가 아닌 값 타입)
-    // 현재 코드에는 4바이트 필드가 없지만, 만약 있다면 여기 배치
-
-    // 3. 1바이트 (bool 등)
     protected static bool _isProcessing = false;
 
     void Awake()
@@ -46,24 +35,18 @@ public class RDManager : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-        init();
     }
-    protected async void init()
+    public async Task init(FirebaseDatabase _FirebaseDatabase)
     {
-        // ContinueWith 대신 직접 await 사용
-        var dependencyStatus = await FirebaseApp.CheckAndFixDependenciesAsync();
-
-        if (dependencyStatus == DependencyStatus.Available)
+        database = _FirebaseDatabase;
+        try
         {
-            app = FirebaseApp.DefaultInstance;
-            database = FirebaseDatabase.DefaultInstance;
-
-            await Initialize_Dic();
-            await Initialize_Logic_Dic();
+          await Initialize_Dic();
+          await Initialize_Logic_Dic();
         }
-        else
+        catch (Exception ex)
         {
-            Debug.LogError($"Firebase 초기화 실패: {dependencyStatus}");
+            Debug.LogException(ex);
         }
     }
     protected Task Initialize_Dic()
@@ -84,7 +67,7 @@ public class RDManager : MonoBehaviour
             RealtimeDatabaseDictionary.Add(instance.classType, instance);
             //리플랙션 저장용
             Reflection.Add(type, fields);
-            m_base.Add(instance);
+           
         }
         return Task.CompletedTask;
     }
@@ -106,7 +89,7 @@ public class RDManager : MonoBehaviour
             RealtimeDatabaseLogic.Add(instance.KeyName, instance);
             //리플랙션 저장용
             Reflection.Add(type, fields);
-            m_baseRTDB.Add(instance);
+           
         }
         return Task.CompletedTask;
     }

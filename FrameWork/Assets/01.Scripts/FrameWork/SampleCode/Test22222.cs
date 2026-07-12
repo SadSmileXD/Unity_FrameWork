@@ -1,4 +1,7 @@
 ﻿using UnityEngine;
+namespace SadSmileXD
+{
+
 
 public class Test22222 : MonoBehaviour
 {
@@ -39,4 +42,5 @@ public class Test22222 : MonoBehaviour
             await RDManager.DeleteClassData<PlayerData2>();
         }
     }
+}
 }
