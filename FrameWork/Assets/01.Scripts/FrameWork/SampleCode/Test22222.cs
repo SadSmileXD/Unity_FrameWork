@@ -1,12 +1,20 @@
-﻿using UnityEngine;
+﻿using Unity.Profiling;
+using UnityEngine;
+using UnityEngine.Timeline;
 
 public class Test22222 : MonoBehaviour
 {
     public PlayerData2 testplayer;
+    private static readonly ProfilerMarker Marker =
+        new ProfilerMarker("Test22");
     [ContextMenu("Test2")]
      public async void Test22()
      {
-        testplayer= await RDManager.GetClassData<PlayerData2>();
+        using (Marker.Auto())
+        {
+
+            testplayer = await RDManager.GetClassData<PlayerData2>();
+        }
      }
     [ContextMenu("Test1")]
     public async void Test1()

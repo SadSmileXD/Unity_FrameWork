@@ -31,8 +31,8 @@ public class RDManager : MonoBehaviour
     // 2. 4바이트 (참조가 아닌 값 타입)
     // 현재 코드에는 4바이트 필드가 없지만, 만약 있다면 여기 배치
 
-    // 3. 1바이트 (bool 등)
-    protected static bool _isProcessing = false;
+    private static readonly object queueLock = new();
+    private static Task queueProcessor = Task.CompletedTask;
 
     void Awake()
     {
@@ -110,88 +110,171 @@ public class RDManager : MonoBehaviour
         }
         return Task.CompletedTask;
     }
-    protected static async Task<bool> ProcessQueueAsync()
+    protected static async Task ProcessQueueAsync()
     {
         // 이미 처리 중이면 중복 실행 방지 
-        if (_isProcessing) return false;
-        _isProcessing = true;
-
-        // 큐에 데이터가 1개 이상 있으면 전부 꺼내서 처리
-        while (commandQueue.Count > 0)
+        while (true)
         {
-            var taskFunc = commandQueue.Dequeue();
+            Func<Task> task;
+
+            lock (queueLock)
+            {
+                if (commandQueue.Count == 0)
+                    return;
+
+                task = commandQueue.Dequeue();
+            }
+
             try
             {
-                // 각 작업을 순차적으로 실행
-                await taskFunc();
+                await task();
             }
             catch (Exception ex)
             {
-                Debug.LogError($"큐 작업 수행 중 오류 발생: {ex.Message}");
+                Debug.LogError(ex);
             }
         }
-
-        _isProcessing = false;
-        return true;
+    }
+    private static void StartQueueProcessor()
+    {
+        lock (queueLock)
+        {
+            if (queueProcessor.IsCompleted)
+            {
+                queueProcessor = ProcessQueueAsync();
+            }
+        }
     }
     public static async Task<T> GetClassData<T>() where T : BaseRD
     {
-        // 1. 딕셔너리에서 로직 객체를 가져옴
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Get.ToString(), out var logic) && logic is IRTDB_Get getter)
+        var tcs = new TaskCompletionSource<T>();
+
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Get.ToString(), out var logic)
+            && logic is IRTDB_Get getter)
         {
-                try
+            lock (queueLock)
+            {
+                commandQueue.Enqueue(async () =>
                 {
-                    // 3. 인터페이스를 통해 안전하게 호출
-                    return await getter.RealtimeDatabase_Get<T>();
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"데이터 조회 중 오류 발생: {ex.Message}");
-                }
+                    try
+                    {
+                        T result = await getter.RealtimeDatabase_Get<T>();
+                        tcs.SetResult(result);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"[GetClassData] {ex}");
+
+                        tcs.SetException(ex);
+                    }
+                });
+            }
+
+            StartQueueProcessor();
         }
-        return null;
+        else
+        {
+            tcs.SetResult(null);
+        }
+
+        return await tcs.Task;
     }
+ 
     public static async Task<bool> SetClassData<T>(T Data) where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Set.ToString(), out var logic) && logic is IRTDB_Set setter)
+        var tcs = new TaskCompletionSource<bool>();
+
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Set.ToString(), out var logic)
+            && logic is IRTDB_Set setter)
         {
-            try
+            lock (queueLock)
             {
-                var flag = await setter.RealtimeDatabase_Set<T>(Data);
-                if (!flag) { Debug.LogError($"{typeof(T).FullName} 데이터 설정 실패"); return false; }
-                var Successflag= await ProcessQueueAsync();
-                if (!Successflag) throw new Exception("큐 처리 실패");
-                return true;
+                commandQueue.Enqueue(async () =>
+                {
+                    try
+                    {
+                        bool result = await setter.RealtimeDatabase_Set(Data);
+
+                        if (!result)
+                            throw new Exception($"{typeof(T).Name} 데이터 저장 실패");
+
+                        tcs.SetResult(true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"SetClassData 오류 : {ex}");
+                        tcs.SetException(ex);
+                    }
+                });
             }
-            catch (Exception ex) { Debug.LogError($"SetClassData 오류: {ex.Message}"); }
+
+            StartQueueProcessor();
+
+            return await tcs.Task;
         }
+
         return false;
     }
     public static async Task<bool> UpdateClassData<T>(T partialData) where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Update.ToString(), out var logic) && logic is IRTDB_Update updater)
+        var tcs = new TaskCompletionSource<bool>();
+
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Update.ToString(), out var logic)
+            && logic is IRTDB_Update updater)
         {
-            try
+            lock (queueLock)
             {
-                await updater.RealtimeDatabase_Update<T>(partialData);
-                _ = ProcessQueueAsync();
-                return true;
+                commandQueue.Enqueue(async () =>
+                {
+                    try
+                    {
+                        await updater.RealtimeDatabase_Update(partialData);
+
+                        tcs.SetResult(true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"UpdateClassData 오류 : {ex}");
+                        tcs.SetException(ex);
+                    }
+                });
             }
-            catch (Exception ex) { Debug.LogError($"UpdateClassData 오류: {ex.Message}"); }
+
+            StartQueueProcessor();
+
+            return await tcs.Task;
         }
+
         return false;
     }
     public static async Task DeleteClassData<T>() where T : BaseRD
     {
-        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Delete.ToString(), out var logic) && logic is IRTDB_Delete deleter)
+        var tcs = new TaskCompletionSource<bool>();
+
+        if (RealtimeDatabaseLogic.TryGetValue(RTDBType.Delete.ToString(), out var logic)
+            && logic is IRTDB_Delete deleter)
         {
-            try
+            lock (queueLock)
             {
-                await deleter.RealtimeDatabase_Delete<T>();
-                var Successflag = await ProcessQueueAsync();
-                if (!Successflag) throw new Exception("큐 처리 실패");
+                commandQueue.Enqueue(async () =>
+                {
+                    try
+                    {
+                        await deleter.RealtimeDatabase_Delete<T>();
+
+                        tcs.SetResult(true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"DeleteClassData 오류 : {ex}");
+                        tcs.SetException(ex);
+                    }
+                });
             }
-            catch (Exception ex) { Debug.LogError($"DeleteClassData 오류: {ex.Message}"); }
+
+            StartQueueProcessor();
+
+            await tcs.Task;
         }
     }
     public static async Task ValueChangedEvent<T>(Action callback) where T : BaseRD
